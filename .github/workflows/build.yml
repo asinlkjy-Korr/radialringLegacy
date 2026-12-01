@@ -18,19 +18,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install system dependencies & build libtinfo.so.5
+      - name: Install system dependencies & create libtinfo.so.5 shim
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot git perl zip unzip build-essential
-          sudo rm -f /lib/x86_64-linux-gnu/libtinfo.so.5 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
+          sudo apt-get install -y fakeroot git perl zip unzip build-essential libncurses-dev
+          sudo rm -f /lib/x86_64-linux-gnu/libtinfo.so.5 /usr/lib/x86_64-linux-gnu/libtinfo.so.5 /usr/local/lib/libtinfo.so.5
 
-          git clone --depth=1 https://github.com /tmp/ncurses
-          cd /tmp/ncurses
-          CFLAGS="-std=gnu89 -fPIC" ./configure --with-shared --with-termlib --with-versioned-syms --without-ada --without-cxx --without-cxx-binding --without-manpages --without-progs --without-tests
-          make -j$(nproc)
-          sudo cp lib/libtinfo.so.5.* /usr/local/lib/libtinfo.so.5
+          echo "NCURSES_TINFO_5.0.19991023 { global: *; };" > /tmp/tinfo.map
+          gcc -shared -fPIC -Wl,--version-script=/tmp/tinfo.map -Wl,-soname,libtinfo.so.5 -x c /dev/null -ltinfo -o /tmp/libtinfo.so.5
+          sudo mv /tmp/libtinfo.so.5 /usr/local/lib/libtinfo.so.5
           sudo ldconfig
-          rm -rf /tmp/ncurses
+          rm -f /tmp/tinfo.map
 
 
       - name: Setup Theos
