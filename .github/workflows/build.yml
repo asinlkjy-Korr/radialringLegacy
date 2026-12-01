@@ -21,17 +21,16 @@ jobs:
       - name: Install system dependencies & build libtinfo.so.5
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot git perl zip unzip build-essential curl
+          sudo apt-get install -y fakeroot git perl zip unzip build-essential
           sudo rm -f /lib/x86_64-linux-gnu/libtinfo.so.5 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
 
-          curl -fL --retry 3 https://github.com -o /tmp/ncurses-5.9.tar.gz
-          tar -xzf /tmp/ncurses-5.9.tar.gz -C /tmp
-          cd /tmp/ncurses-5.9
+          git clone --depth=1 https://github.com /tmp/ncurses
+          cd /tmp/ncurses
           CFLAGS="-std=gnu89 -fPIC" ./configure --with-shared --with-termlib --with-versioned-syms --without-ada --without-cxx --without-cxx-binding --without-manpages --without-progs --without-tests
           make -j$(nproc)
-          sudo cp lib/libtinfo.so.5.9 /usr/local/lib/libtinfo.so.5
+          sudo cp lib/libtinfo.so.5.* /usr/local/lib/libtinfo.so.5
           sudo ldconfig
-          rm -rf /tmp/ncurses-5.9*
+          rm -rf /tmp/ncurses
 
 
       - name: Setup Theos
