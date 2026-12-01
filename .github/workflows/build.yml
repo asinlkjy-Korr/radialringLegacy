@@ -34,7 +34,7 @@ jobs:
       - name: Setup Theos
         run: |
           git clone --recursive "$GH/theos/theos.git" "$THEOS"
-          grep -rl -- "-Wno-deprecated-module-dot-map" "$THEOS/makefiles" | xargs -r sed -i 's/-Wno-deprecated-module-dot-map//g'
+          find "$THEOS" -type f -exec sed -i 's/-Wno-deprecated-module-dot-map//g' {} +
 
       - name: Download iOS SDKs & Linux Toolchain
         run: |
@@ -53,7 +53,7 @@ jobs:
       - name: Build .deb package
         run: |
           tr -d '\r' < control > control.tmp && mv control.tmp control
-          make clean package FINALPACKAGE=1
+          make clean package FINALPACKAGE=1 ADDITIONAL_CFLAGS="-Wno-unknown-warning-option" ADDITIONAL_OBJCFLAGS="-Wno-unknown-warning-option"
 
       - name: Upload .deb artifact
         uses: actions/upload-artifact@v4
