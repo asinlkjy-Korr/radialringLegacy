@@ -1,0 +1,44 @@
+name: Build RadialRingLegacy DEB (Linux)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot git perl clang llvm lld libxml2-dev libtinfo-dev libssl-dev curl xz-utils dpkg-dev
+
+      - name: Setup Theos, Linux Toolchain & iOS 10.3 SDK
+        run: |
+          git clone --recursive https://github.com/theos/theos.git ~/theos
+          mkdir -p ~/theos/toolchain/linux/iphone
+          curl -L https://github.com/sbingner/llvm-project/releases/download/v10.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma -o toolchain.tar.lzma
+          tar --lzma -xf toolchain.tar.lzma -C ~/theos/toolchain/linux/iphone --strip-components=1
+          rm toolchain.tar.lzma
+          mkdir -p ~/theos/sdks
+          curl -L https://github.com/theos/sdks/archive/master.tar.gz -o sdks.tar.gz
+          tar -xzf sdks.tar.gz --strip-components=1 -C ~/theos/sdks sdks-master/iPhoneOS10.3.sdk
+          rm sdks.tar.gz
+
+      - name: Build DEB package
+        env:
+          THEOS: /home/runner/theos
+        run: |
+          tr -d '\r' < control > control.tmp && mv control.tmp control
+          make clean package FINALPACKAGE=1
+
+      - name: Upload DEB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RadialRingLegacy-iOS6-14-deb
+          path: packages/*.deb
