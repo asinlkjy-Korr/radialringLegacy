@@ -34,6 +34,7 @@ jobs:
       - name: Setup Theos
         run: |
           git clone --recursive "$GH/theos/theos.git" "$THEOS"
+          grep -rl -- "-Wno-deprecated-module-dot-map" "$THEOS/makefiles" | xargs -r sed -i 's/-Wno-deprecated-module-dot-map//g'
 
       - name: Download iOS SDKs & Linux Toolchain
         run: |
@@ -48,7 +49,7 @@ jobs:
           git clone --depth=1 "$GH/theos/sdks.git" /tmp/sdks
           mv /tmp/sdks/*.sdk "$THEOS/sdks/"
           rm -rf /tmp/sdks
-          
+
       - name: Build .deb package
         run: |
           tr -d '\r' < control > control.tmp && mv control.tmp control
