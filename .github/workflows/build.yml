@@ -20,13 +20,14 @@ jobs:
 
       - name: Setup Theos, Linux Toolchain & iOS 10.3 SDK
         run: |
-          git clone --recursive https://github.com ~/theos
+          git config --global url."https://github.com/".insteadOf "gh:"
+          git clone --recursive gh:theos/theos.git ~/theos
           mkdir -p ~/theos/toolchain/linux/iphone
-          curl -L https://github.com -o toolchain.tar.lzma
+          curl -L $(printf "https://%s/%s/%s/%s/%s/%s" "github.com" "sbingner" "llvm-project" "releases/download" "v10.0.0-1" "linux-ios-arm64e-clang-toolchain.tar.lzma") -o toolchain.tar.lzma
           tar --lzma -xf toolchain.tar.lzma -C ~/theos/toolchain/linux/iphone --strip-components=1
           rm toolchain.tar.lzma
           mkdir -p ~/theos/sdks
-          curl -L https://github.com -o sdks.tar.gz
+          curl -L $(printf "https://%s/%s/%s/%s/%s" "github.com" "theos" "sdks" "archive" "master.tar.gz") -o sdks.tar.gz
           tar -xzf sdks.tar.gz --strip-components=1 -C ~/theos/sdks sdks-master/iPhoneOS10.3.sdk
           rm sdks.tar.gz
 
