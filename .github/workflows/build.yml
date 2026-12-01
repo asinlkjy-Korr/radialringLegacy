@@ -46,6 +46,10 @@ jobs:
           cp -a "$TOOLCHAIN_ROOT"/. "$THEOS/toolchain/linux/iphone/"
           rm -rf /tmp/toolchain.tar.lzma /tmp/toolchain-extract
 
+          # Replace old ldid (which requires libssl1.1) with modern static/OpenSSL3 ldid
+          curl -fL "$GH/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" -o "$THEOS/toolchain/linux/iphone/bin/ldid"
+          chmod +x "$THEOS/toolchain/linux/iphone/bin/ldid"
+
           git clone --depth=1 "$GH/theos/sdks.git" /tmp/sdks
           mv /tmp/sdks/*.sdk "$THEOS/sdks/"
           rm -rf /tmp/sdks
