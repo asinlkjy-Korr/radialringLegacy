@@ -18,14 +18,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install system dependencies & libtinfo5
+      - name: Install system dependencies & build libtinfo.so.5
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot git perl zip unzip build-essential
+          sudo apt-get install -y fakeroot git perl zip unzip build-essential curl
           sudo rm -f /lib/x86_64-linux-gnu/libtinfo.so.5 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
-          wget -q http://ubuntu.com
-          sudo apt-get install -y ./libtinfo5_6.3-2ubuntu0.1_amd64.deb
-          rm -f libtinfo5_6.3-2ubuntu0.1_amd64.deb
+
+          curl -fL https://gnu.org -o /tmp/ncurses-5.9.tar.gz
+          tar -xzf /tmp/ncurses-5.9.tar.gz -C /tmp
+          cd /tmp/ncurses-5.9
+          ./configure --with-shared --with-termlib --with-versioned-syms --without-ada --without-cxx --without-cxx-binding --without-manpages --without-progs --without-tests
+          make -j$(nproc)
+          sudo cp lib/libtinfo.so.5.9 /usr/local/lib/libtinfo.so.5
+          sudo ldconfig
+          rm -rf /tmp/ncurses-5.9*
+
 
       - name: Setup Theos
         run: |
