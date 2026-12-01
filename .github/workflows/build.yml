@@ -40,9 +40,9 @@ jobs:
           curl -fL "$GH/sbingner/llvm-project/releases/download/v10.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma" -o /tmp/toolchain.tar.lzma
           mkdir -p /tmp/toolchain-extract "$THEOS/toolchain/linux/iphone"
           tar -xf /tmp/toolchain.tar.lzma -C /tmp/toolchain-extract
-          CLANG_BIN=$(find /tmp/toolchain-extract -type f -name clang | head -n 1)
+          CLANG_BIN=$(find /tmp/toolchain-extract -name "clang" | head -n 1)
           TOOLCHAIN_ROOT=$(dirname "$(dirname "$CLANG_BIN")")
-          cp -r "$TOOLCHAIN_ROOT"/* "$THEOS/toolchain/linux/iphone/"
+          cp -a "$TOOLCHAIN_ROOT"/. "$THEOS/toolchain/linux/iphone/"
           rm -rf /tmp/toolchain.tar.lzma /tmp/toolchain-extract
 
           git clone --depth=1 "$GH/theos/sdks.git" /tmp/sdks
