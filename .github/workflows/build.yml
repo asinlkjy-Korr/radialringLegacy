@@ -1,0 +1,30 @@
+name: Build RadialRingLegacy DEB
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Theos
+        uses: beerpiss/theos-action@v1
+        with:
+          sdk: 10.3
+
+      - name: Build DEB package
+        run: |
+          tr -d '\r' < control > control.tmp && mv control.tmp control
+          make clean package FINALPACKAGE=1
+
+      - name: Upload DEB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RadialRingLegacy-iOS6-12-deb
+          path: packages/*.deb
