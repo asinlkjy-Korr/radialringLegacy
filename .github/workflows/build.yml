@@ -9,6 +9,7 @@ on:
 
 env:
   THEOS: /home/runner/theos
+  GH: https://github.com
 
 jobs:
   build:
@@ -32,16 +33,17 @@ jobs:
 
       - name: Setup Theos
         run: |
-          git clone --recursive https://github.com $THEOS
+          git clone --recursive "$GH/theos/theos.git" "$THEOS"
 
       - name: Download iOS SDKs & Linux Toolchain
         run: |
-          curl -fL https://github.com -o /tmp/toolchain.tar.lzma
-          tar -xf /tmp/toolchain.tar.lzma -C $THEOS/toolchain/
+          curl -fL "$GH/sbingner/llvm-project/releases/download/v10.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma" -o /tmp/toolchain.tar.lzma
+          mkdir -p "$THEOS/toolchain/linux/iphone"
+          tar -xf /tmp/toolchain.tar.lzma -C "$THEOS/toolchain/"
           rm -f /tmp/toolchain.tar.lzma
 
-          git clone --depth=1 https://github.com /tmp/sdks
-          mv /tmp/sdks/*.sdk $THEOS/sdks/
+          git clone --depth=1 "$GH/theos/sdks.git" /tmp/sdks
+          mv /tmp/sdks/*.sdk "$THEOS/sdks/"
           rm -rf /tmp/sdks
 
       - name: Build .deb package
