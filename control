@@ -1,9 +1,9 @@
-Package: com.monorom.radialringlegacy
+Package: com.custom.radialringlegacy
 Name: RadialRingLegacy
-Version: 1.0.0
+Version: 1.1.0
 Architecture: iphoneos-arm
-Description: Spinning 360-degree radial ring home screen layout for iOS 6.1.3 to 12.
+Description: Spinning 360-degree radial ring home screen layout with RGB neon Clock/Watch widget for iOS 6.1.3 to 14.3.
 Maintainer: Developer
 Author: Developer
 Section: Tweaks
-Depends: mobilesubstrate, firmware (>= 6.0), firmware (<= 12.5.7)
+Depends: mobilesubstrate, firmware (>= 6.0), firmware (<= 14.3)

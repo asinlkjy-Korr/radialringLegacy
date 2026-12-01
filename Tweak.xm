@@ -13,35 +13,31 @@
 static const void *kWheelAngleKey = &kWheelAngleKey;
 static const void *kWheelVelocityKey = &kWheelVelocityKey;
 static const void *kDisplayLinkKey = &kDisplayLinkKey;
-static const void *kLastTimestampKey = &kLastTimestampKey;
 static const void *kGestureAddedKey = &kGestureAddedKey;
-static const void *kCachedIconViewsKey = &kCachedIconViewsKey;
-
-static const void *kCenterCardKey = &kCenterCardKey;
-static const void *kClockContainerKey = &kClockContainerKey;
+static const void *kClockViewKey = &kClockViewKey;
 static const void *kTimeLabelKey = &kTimeLabelKey;
 static const void *kDateLabelKey = &kDateLabelKey;
 static const void *kClockTimerKey = &kClockTimerKey;
-
+static const void *kAutoSpinTimerKey = &kAutoSpinTimerKey;
+static const void *kAutoSpinningKey = &kAutoSpinningKey;
+static const void *kModeControlKey = &kModeControlKey;
+static const void *kClockContainerKey = &kClockContainerKey;
 static const void *kWatchContainerKey = &kWatchContainerKey;
 static const void *kWatchLabelKey = &kWatchLabelKey;
-static const void *kStartStopButtonKey = &kStartStopButtonKey;
-static const void *kWatchTimerKey = &kWatchTimerKey;
+static const void *kWatchStartBtnKey = &kWatchStartBtnKey;
 static const void *kWatchRunningKey = &kWatchRunningKey;
-static const void *kWatchElapsedKey = &kWatchElapsedKey;
 static const void *kWatchStartTimeKey = &kWatchStartTimeKey;
-static const void *kModeSegmentKey = &kModeSegmentKey;
-
+static const void *kWatchAccumulatedKey = &kWatchAccumulatedKey;
+static const void *kWatchTimerKey = &kWatchTimerKey;
 static const void *kNeonOuterLayerKey = &kNeonOuterLayerKey;
 static const void *kNeonMidLayerKey = &kNeonMidLayerKey;
 static const void *kNeonCoreLayerKey = &kNeonCoreLayerKey;
-static const void *kNeonDisplayLinkKey = &kNeonDisplayLinkKey;
 static const void *kNeonHueKey = &kNeonHueKey;
 static const void *kNeonPhaseKey = &kNeonPhaseKey;
 static const void *kNeonPerimeterKey = &kNeonPerimeterKey;
-
-static const void *kAutoSpinTimerKey = &kAutoSpinTimerKey;
-static const void *kAutoSpinningKey = &kAutoSpinningKey;
+static const void *kNeonDisplayLinkKey = &kNeonDisplayLinkKey;
+static const void *kCachedIconsKey = &kCachedIconsKey;
+static const void *kLastFrameTimeKey = &kLastFrameTimeKey;
 
 @interface SBIconListView (RadialWheel) <UIGestureRecognizerDelegate>
 - (BOOL)rr_isDock;
@@ -52,18 +48,17 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 - (void)rr_setVelocity:(CGFloat)velocity;
 - (BOOL)rr_isAutoSpinning;
 - (void)rr_setAutoSpinning:(BOOL)spinning;
-- (void)rr_rebuildIconCache;
+- (void)rr_refreshIconCache;
 - (void)rr_layoutRadialIcons;
 - (void)rr_setupWheelIfNeeded;
 - (void)rr_setupCenterWidgetIfNeeded;
-- (void)rr_setupNeonBorderOnView:(UIView *)card;
-- (void)rr_startNeonAnimation;
+- (void)rr_setupNeonBorderForView:(UIView *)container;
 - (void)rr_stepNeonAt60FPS:(CADisplayLink *)link;
-- (void)rr_updateClockText;
-- (void)rr_modeChanged:(UISegmentedControl *)seg;
-- (void)rr_toggleWatch:(UIButton *)sender;
-- (void)rr_resetWatch:(UIButton *)sender;
+- (void)rr_modeChanged:(UISegmentedControl *)sender;
+- (void)rr_watchStartTapped:(UIButton *)sender;
+- (void)rr_watchResetTapped:(UIButton *)sender;
 - (void)rr_updateWatchText;
+- (void)rr_updateClockText;
 - (void)rr_stopAllSpinning;
 - (void)rr_scheduleAutoSpinAfterDelay;
 - (void)rr_startAutoSpin;
@@ -78,7 +73,7 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 - (void)layoutIconsNow {
     %orig;
     if ([self rr_isDock]) return;
-    [self rr_rebuildIconCache];
+    [self rr_refreshIconCache];
     [self rr_setupWheelIfNeeded];
     [self rr_setupCenterWidgetIfNeeded];
     [self rr_layoutRadialIcons];
@@ -87,19 +82,54 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 - (void)layoutIconsIfNeeded:(double)arg1 animationType:(long long)arg2 options:(unsigned long long)arg3 {
     %orig;
     if ([self rr_isDock]) return;
-    [self rr_rebuildIconCache];
+    [self rr_refreshIconCache];
     [self rr_setupWheelIfNeeded];
     [self rr_setupCenterWidgetIfNeeded];
     [self rr_layoutRadialIcons];
 }
 
+// iOS 6 - 8 fallback layout hook
 - (void)layoutIconsIfNeeded:(double)arg1 domino:(BOOL)arg2 {
     %orig;
     if ([self rr_isDock]) return;
-    [self rr_rebuildIconCache];
+    [self rr_refreshIconCache];
     [self rr_setupWheelIfNeeded];
     [self rr_setupCenterWidgetIfNeeded];
     [self rr_layoutRadialIcons];
+}
+
+// iOS 13 - 14 SpringBoard layout hook
+- (void)layoutIconsIfNeeded {
+    %orig;
+    if ([self rr_isDock]) return;
+    [self rr_refreshIconCache];
+    [self rr_setupWheelIfNeeded];
+    [self rr_setupCenterWidgetIfNeeded];
+    [self rr_layoutRadialIcons];
+}
+
+- (void)didAddSubview:(UIView *)subview {
+    %orig;
+    if (![self rr_isDock] && [subview isKindOfClass:objc_getClass("SBIconView")]) {
+        [self rr_refreshIconCache];
+    }
+}
+
+- (void)willRemoveSubview:(UIView *)subview {
+    %orig;
+    if (![self rr_isDock] && [subview isKindOfClass:objc_getClass("SBIconView")]) {
+        objc_setAssociatedObject(self, kCachedIconsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+- (void)didMoveToWindow {
+    %orig;
+    if ([self rr_isDock]) return;
+    if (self.window) {
+        [self rr_scheduleAutoSpinAfterDelay];
+    } else {
+        [self rr_stopAllSpinning];
+    }
 }
 
 - (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event {
@@ -111,14 +141,14 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 
 - (void)touchesEnded:(NSSet *)touches withEvent:(UIEvent *)event {
     %orig;
-    if (![self rr_isDock] && [self rr_isCurrentVisiblePage]) {
+    if (![self rr_isDock]) {
         [self rr_scheduleAutoSpinAfterDelay];
     }
 }
 
 - (void)touchesCancelled:(NSSet *)touches withEvent:(UIEvent *)event {
     %orig;
-    if (![self rr_isDock] && [self rr_isCurrentVisiblePage]) {
+    if (![self rr_isDock]) {
         [self rr_scheduleAutoSpinAfterDelay];
     }
 }
@@ -148,10 +178,22 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
     if (dockClass && [self isKindOfClass:dockClass]) {
         return YES;
     }
-    if ([NSStringFromClass([self class]) rangeOfString:@"Dock"].location != NSNotFound) {
+    Class floatingDockClass = objc_getClass("SBFloatingDockIconListView");
+    if (floatingDockClass && [self isKindOfClass:floatingDockClass]) {
         return YES;
     }
-    if (self.bounds.size.height > 0 && self.bounds.size.height < 130.0) {
+    NSString *className = NSStringFromClass([self class]);
+    if ([className rangeOfString:@"Dock"].location != NSNotFound) {
+        return YES;
+    }
+    // iOS 13-14 iconLocation property check
+    if ([self respondsToSelector:@selector(iconLocation)]) {
+        id loc = [self performSelector:@selector(iconLocation)];
+        if ([loc isKindOfClass:[NSString class]] && [loc rangeOfString:@"Dock"].location != NSNotFound) {
+            return YES;
+        }
+    }
+    if (self.bounds.size.height > 0 && self.bounds.size.height < 140.0) {
         return YES;
     }
     return NO;
@@ -159,21 +201,18 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 
 %new
 - (BOOL)rr_isCurrentVisiblePage {
-    if (self.hidden || self.alpha < 0.05 || !self.window) {
-        return NO;
-    }
+    if (!self.window || self.hidden || self.alpha <= 0.01) return NO;
     UIScrollView *scrollView = [self rr_parentScrollView];
     if (!scrollView) return YES;
 
+    CGRect frameInScroll = [self convertRect:self.bounds toView:scrollView];
     CGRect visibleRect = CGRectMake(scrollView.contentOffset.x,
                                     scrollView.contentOffset.y,
                                     scrollView.bounds.size.width,
                                     scrollView.bounds.size.height);
-    CGRect selfFrameInScroll = [self convertRect:self.bounds toView:scrollView];
-    CGRect intersection = CGRectIntersection(visibleRect, selfFrameInScroll);
+    CGRect intersection = CGRectIntersection(frameInScroll, visibleRect);
     if (CGRectIsNull(intersection)) return NO;
-
-    return (intersection.size.width >= selfFrameInScroll.size.width * 0.5);
+    return intersection.size.width > (self.bounds.size.width * 0.5);
 }
 
 %new
@@ -222,18 +261,17 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 }
 
 %new
-- (void)rr_rebuildIconCache {
-    Class iconClass = objc_getClass("SBIconView");
+- (void)rr_refreshIconCache {
     NSMutableArray *iconViews = [NSMutableArray array];
+    Class iconClass = objc_getClass("SBIconView");
     for (UIView *subview in self.subviews) {
-        if ((!iconClass || [subview isKindOfClass:iconClass]) && subview != objc_getAssociatedObject(self, kCenterCardKey) && !subview.hidden) {
-            // Enable GPU layer rasterization so rotating icons doesn't re-render shadows/labels every frame
+        if (iconClass && [subview isKindOfClass:iconClass] && !subview.hidden) {
             subview.layer.shouldRasterize = YES;
             subview.layer.rasterizationScale = [UIScreen mainScreen].scale;
             [iconViews addObject:subview];
         }
     }
-    objc_setAssociatedObject(self, kCachedIconViewsKey, iconViews, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, kCachedIconsKey, iconViews, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 %new
@@ -247,46 +285,35 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
     pan.delegate = self;
     [self addGestureRecognizer:pan];
 
-    if ([self rr_isCurrentVisiblePage]) {
-        [self rr_scheduleAutoSpinAfterDelay];
-    }
+    [self rr_scheduleAutoSpinAfterDelay];
 }
 
 %new
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
+    if (![gestureRecognizer isKindOfClass:[UIPanGestureRecognizer class]]) return YES;
     if (![self rr_isCurrentVisiblePage]) return NO;
 
-    if ([gestureRecognizer isKindOfClass:[UIPanGestureRecognizer class]]) {
-        UIPanGestureRecognizer *pan = (UIPanGestureRecognizer *)gestureRecognizer;
-        CGPoint loc = [pan locationInView:self];
-        UIView *card = objc_getAssociatedObject(self, kCenterCardKey);
-        if (card && CGRectContainsPoint(card.frame, loc)) {
-            return NO;
-        }
+    UIPanGestureRecognizer *pan = (UIPanGestureRecognizer *)gestureRecognizer;
+    CGPoint location = [pan locationInView:self];
+    CGPoint velocity = [pan velocityInView:self];
 
-        CGPoint vel = [pan velocityInView:self];
-        CGPoint center = CGPointMake(self.bounds.size.width * 0.5, self.bounds.size.height * 0.5);
-        CGFloat dx = loc.x - center.x;
-        CGFloat dy = loc.y - center.y;
-        CGFloat dist = hypot(dx, dy);
-
-        if (dist > 20.0) {
-            CGFloat rx = dx / dist;
-            CGFloat ry = dy / dist;
-            CGFloat tx = -ry;
-            CGFloat ty = rx;
-
-            CGFloat tangentialSpeed = fabs(vel.x * tx + vel.y * ty);
-            CGFloat radialSpeed = fabs(vel.x * rx + vel.y * ry);
-
-            // Allow straight horizontal page swipes near middle Y band
-            if (fabs(dy) < self.bounds.size.height * 0.24 && fabs(vel.x) > fabs(vel.y) * 1.6) {
-                return NO;
-            }
-            return (tangentialSpeed >= radialSpeed * 0.75);
-        }
+    UIView *card = objc_getAssociatedObject(self, kClockViewKey);
+    if (card && CGRectContainsPoint(card.frame, location)) {
+        return NO;
     }
-    return YES;
+
+    CGPoint center = CGPointMake(self.bounds.size.width * 0.5, self.bounds.size.height * 0.5);
+    CGFloat dx = location.x - center.x;
+    CGFloat dy = location.y - center.y;
+    CGFloat r = hypot(dx, dy);
+
+    if (r < 45.0) return NO;
+
+    CGFloat speed = hypot(velocity.x, velocity.y);
+    if (speed < 1.0) return NO;
+
+    CGFloat tangentCross = fabs(dx * velocity.y - dy * velocity.x) / (r * speed);
+    return tangentCross > 0.55;
 }
 
 %new
@@ -296,52 +323,60 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 
 %new
 - (void)rr_setupCenterWidgetIfNeeded {
-    UIView *card = objc_getAssociatedObject(self, kCenterCardKey);
+    UIView *card = objc_getAssociatedObject(self, kClockViewKey);
     if (!card) {
         CGFloat cardW = 166.0;
-        CGFloat cardH = 114.0;
+        CGFloat cardH = 122.0;
         card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, cardW, cardH)];
-        card.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.65];
+        card.backgroundColor = [UIColor colorWithWhite:0.06 alpha:0.68];
         card.layer.cornerRadius = 18.0;
-        card.clipsToBounds = NO;
         card.userInteractionEnabled = YES;
 
-        [self rr_setupNeonBorderOnView:card];
+        [self rr_setupNeonBorderForView:card];
 
-        UISegmentedControl *seg = [[UISegmentedControl alloc] initWithItems:@[@"Clock", @"Watch"]];
-        seg.frame = CGRectMake(12, 10, cardW - 24, 24);
-        seg.selectedSegmentIndex = 0;
-        seg.tintColor = [UIColor colorWithRed:0.15 green:0.85 blue:1.0 alpha:1.0];
-        NSDictionary *attr = @{ NSFontAttributeName: [UIFont boldSystemFontOfSize:11.0],
-                                NSForegroundColorAttributeName: [UIColor whiteColor] };
-        [seg setTitleTextAttributes:attr forState:UIControlStateNormal];
-        [seg setTitleTextAttributes:attr forState:UIControlStateSelected];
-        [seg addTarget:self action:@selector(rr_modeChanged:) forControlEvents:UIControlEventValueChanged];
-        [card addSubview:seg];
-        objc_setAssociatedObject(self, kModeSegmentKey, seg, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        UISegmentedControl *modeControl = [[UISegmentedControl alloc] initWithItems:@[@"Clock", @"Watch"]];
+        modeControl.frame = CGRectMake(14, 10, cardW - 28, 24);
+        modeControl.selectedSegmentIndex = 0;
+        modeControl.tintColor = [UIColor colorWithRed:0.15 green:0.85 blue:1.0 alpha:1.0];
+        if ([modeControl respondsToSelector:@selector(setSelectedSegmentTintColor:)]) {
+            [modeControl performSelector:@selector(setSelectedSegmentTintColor:)
+                              withObject:[UIColor colorWithRed:0.15 green:0.85 blue:1.0 alpha:0.85]];
+        }
+        NSDictionary *normalAttrs = @{
+            NSForegroundColorAttributeName: [UIColor whiteColor],
+            NSFontAttributeName: [UIFont boldSystemFontOfSize:11.0]
+        };
+        NSDictionary *selectedAttrs = @{
+            NSForegroundColorAttributeName: [UIColor blackColor],
+            NSFontAttributeName: [UIFont boldSystemFontOfSize:11.0]
+        };
+        [modeControl setTitleTextAttributes:normalAttrs forState:UIControlStateNormal];
+        [modeControl setTitleTextAttributes:selectedAttrs forState:UIControlStateSelected];
+        [modeControl addTarget:self action:@selector(rr_modeChanged:) forControlEvents:UIControlEventValueChanged];
+        [card addSubview:modeControl];
 
         UIView *clockContainer = [[UIView alloc] initWithFrame:CGRectMake(0, 38, cardW, cardH - 42)];
         clockContainer.backgroundColor = [UIColor clearColor];
 
-        UILabel *timeLabel = [[UILabel alloc] initWithFrame:CGRectMake(6, 4, cardW - 12, 38)];
+        UILabel *timeLabel = [[UILabel alloc] initWithFrame:CGRectMake(6, 4, cardW - 12, 42)];
         timeLabel.backgroundColor = [UIColor clearColor];
         timeLabel.textColor = [UIColor whiteColor];
         timeLabel.textAlignment = NSTextAlignmentCenter;
-        timeLabel.font = [UIFont fontWithName:@"HelveticaNeue-Light" size:32.0] ?: [UIFont systemFontOfSize:32.0];
+        timeLabel.font = [UIFont fontWithName:@"HelveticaNeue-Light" size:34.0] ?: [UIFont systemFontOfSize:34.0];
+        timeLabel.shadowColor = [UIColor colorWithWhite:0.0 alpha:0.65];
+        timeLabel.shadowOffset = CGSizeMake(0, 1);
 
-        UILabel *dateLabel = [[UILabel alloc] initWithFrame:CGRectMake(6, 44, cardW - 12, 20)];
+        UILabel *dateLabel = [[UILabel alloc] initWithFrame:CGRectMake(6, 48, cardW - 12, 20)];
         dateLabel.backgroundColor = [UIColor clearColor];
-        dateLabel.textColor = [UIColor colorWithWhite:0.88 alpha:0.95];
+        dateLabel.textColor = [UIColor colorWithWhite:0.90 alpha:0.95];
         dateLabel.textAlignment = NSTextAlignmentCenter;
-        dateLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:12.5] ?: [UIFont boldSystemFontOfSize:12.5];
+        dateLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:12.0] ?: [UIFont boldSystemFontOfSize:12.0];
+        dateLabel.shadowColor = [UIColor colorWithWhite:0.0 alpha:0.65];
+        dateLabel.shadowOffset = CGSizeMake(0, 1);
 
         [clockContainer addSubview:timeLabel];
         [clockContainer addSubview:dateLabel];
         [card addSubview:clockContainer];
-
-        objc_setAssociatedObject(self, kClockContainerKey, clockContainer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(self, kTimeLabelKey, timeLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(self, kDateLabelKey, dateLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
         UIView *watchContainer = [[UIView alloc] initWithFrame:CGRectMake(0, 38, cardW, cardH - 42)];
         watchContainer.backgroundColor = [UIColor clearColor];
@@ -352,47 +387,52 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
         watchLabel.textColor = [UIColor whiteColor];
         watchLabel.textAlignment = NSTextAlignmentCenter;
         watchLabel.text = @"00:00.00";
-        watchLabel.font = [UIFont fontWithName:@"CourierNewPS-BoldMT" size:24.0] ?: [UIFont boldSystemFontOfSize:24.0];
-        [watchContainer addSubview:watchLabel];
+        watchLabel.font = [UIFont fontWithName:@"HelveticaNeue-Light" size:26.0] ?: [UIFont systemFontOfSize:26.0];
 
+        CGFloat btnW = (cardW - 32) * 0.5;
         UIButton *startBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        startBtn.frame = CGRectMake(12, 40, (cardW - 30) * 0.5, 26);
-        startBtn.backgroundColor = [UIColor colorWithRed:0.18 green:0.72 blue:0.35 alpha:0.92];
-        startBtn.layer.cornerRadius = 13.0;
+        startBtn.frame = CGRectMake(12, 42, btnW, 28);
+        startBtn.backgroundColor = [UIColor colorWithRed:0.18 green:0.75 blue:0.35 alpha:0.92];
+        startBtn.layer.cornerRadius = 8.0;
         startBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.0];
         [startBtn setTitle:@"Start" forState:UIControlStateNormal];
         [startBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        [startBtn addTarget:self action:@selector(rr_toggleWatch:) forControlEvents:UIControlEventTouchUpInside];
-        [watchContainer addSubview:startBtn];
+        [startBtn addTarget:self action:@selector(rr_watchStartTapped:) forControlEvents:UIControlEventTouchUpInside];
 
         UIButton *resetBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        resetBtn.frame = CGRectMake(18 + (cardW - 30) * 0.5, 40, (cardW - 30) * 0.5, 26);
-        resetBtn.backgroundColor = [UIColor colorWithWhite:0.32 alpha:0.92];
-        resetBtn.layer.cornerRadius = 13.0;
+        resetBtn.frame = CGRectMake(20 + btnW, 42, btnW, 28);
+        resetBtn.backgroundColor = [UIColor colorWithWhite:0.38 alpha:0.90];
+        resetBtn.layer.cornerRadius = 8.0;
         resetBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.0];
         [resetBtn setTitle:@"Reset" forState:UIControlStateNormal];
         [resetBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        [resetBtn addTarget:self action:@selector(rr_resetWatch:) forControlEvents:UIControlEventTouchUpInside];
-        [watchContainer addSubview:resetBtn];
+        [resetBtn addTarget:self action:@selector(rr_watchResetTapped:) forControlEvents:UIControlEventTouchUpInside];
 
+        [watchContainer addSubview:watchLabel];
+        [watchContainer addSubview:startBtn];
+        [watchContainer addSubview:resetBtn];
         [card addSubview:watchContainer];
 
-        objc_setAssociatedObject(self, kWatchContainerKey, watchContainer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(self, kWatchLabelKey, watchLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(self, kStartStopButtonKey, startBtn, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-
         [self addSubview:card];
-        objc_setAssociatedObject(self, kCenterCardKey, card, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+        objc_setAssociatedObject(self, kClockViewKey, card, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kModeControlKey, modeControl, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kClockContainerKey, clockContainer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kWatchContainerKey, watchContainer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kTimeLabelKey, timeLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kDateLabelKey, dateLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kWatchLabelKey, watchLabel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kWatchStartBtnKey, startBtn, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
         [self rr_updateClockText];
 
-        NSTimer *clockTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
-                                                               target:self
-                                                             selector:@selector(rr_updateClockText)
-                                                             userInfo:nil
-                                                              repeats:YES];
-        [[NSRunLoop mainRunLoop] addTimer:clockTimer forMode:NSRunLoopCommonModes];
-        objc_setAssociatedObject(self, kClockTimerKey, clockTimer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        NSTimer *timer = [NSTimer scheduledTimerWithTimeInterval:1.0
+                                                          target:self
+                                                        selector:@selector(rr_updateClockText)
+                                                        userInfo:nil
+                                                         repeats:YES];
+        [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+        objc_setAssociatedObject(self, kClockTimerKey, timer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
     if (self.bounds.size.width > 0 && self.bounds.size.height > 0) {
@@ -402,86 +442,78 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 }
 
 %new
-- (void)rr_setupNeonBorderOnView:(UIView *)card {
-    CGRect borderRect = CGRectInset(card.bounds, -1.5, -1.5);
-    CGFloat radius = 19.5;
-    UIBezierPath *roundedPath = [UIBezierPath bezierPathWithRoundedRect:borderRect cornerRadius:radius];
+- (void)rr_setupNeonBorderForView:(UIView *)container {
+    CGRect strokeRect = CGRectInset(container.bounds, 1.5, 1.5);
+    CGFloat r = 16.5;
+    UIBezierPath *borderPath = [UIBezierPath bezierPathWithRoundedRect:strokeRect cornerRadius:r];
 
-    CGFloat w = borderRect.size.width;
-    CGFloat h = borderRect.size.height;
-    CGFloat straightW = MAX(0.0, w - 2.0 * radius);
-    CGFloat straightH = MAX(0.0, h - 2.0 * radius);
-    CGFloat perimeter = 2.0 * (straightW + straightH) + (2.0 * M_PI * radius);
+    CGFloat w = strokeRect.size.width;
+    CGFloat h = strokeRect.size.height;
+    CGFloat perimeter = 2.0 * (w + h - 4.0 * r) + (2.0 * M_PI * r);
 
-    CGFloat dashLen = perimeter * 0.34;
+    CGFloat dashLen = perimeter * 0.42;
     CGFloat gapLen = perimeter - dashLen;
-    NSArray *dashPattern = @[@(dashLen), @(gapLen)];
 
-    NSDictionary *noAnim = @{
+    NSDictionary *noActions = @{
         @"strokeColor": [NSNull null],
         @"shadowColor": [NSNull null],
         @"lineDashPhase": [NSNull null]
     };
 
-    // Wide outer ambient neon bloom
     CAShapeLayer *outerGlow = [CAShapeLayer layer];
-    outerGlow.frame = card.bounds;
-    outerGlow.path = roundedPath.CGPath;
+    outerGlow.frame = container.bounds;
+    outerGlow.path = borderPath.CGPath;
     outerGlow.fillColor = [UIColor clearColor].CGColor;
-    outerGlow.strokeColor = [UIColor cyanColor].CGColor;
-    outerGlow.lineWidth = 8.0;
-    outerGlow.opacity = 0.45;
+    outerGlow.lineWidth = 7.0;
     outerGlow.lineCap = kCALineCapRound;
-    outerGlow.lineDashPattern = dashPattern;
-    outerGlow.actions = noAnim;
-    [card.layer addSublayer:outerGlow];
+    outerGlow.lineDashPattern = @[@(dashLen), @(gapLen)];
+    outerGlow.opacity = 0.55;
+    outerGlow.shadowRadius = 14.0;
+    outerGlow.shadowOpacity = 1.0;
+    outerGlow.shadowOffset = CGSizeZero;
+    outerGlow.actions = noActions;
 
-    // Mid neon tube layer
     CAShapeLayer *midGlow = [CAShapeLayer layer];
-    midGlow.frame = card.bounds;
-    midGlow.path = roundedPath.CGPath;
+    midGlow.frame = container.bounds;
+    midGlow.path = borderPath.CGPath;
     midGlow.fillColor = [UIColor clearColor].CGColor;
-    midGlow.strokeColor = [UIColor cyanColor].CGColor;
-    midGlow.lineWidth = 4.2;
+    midGlow.lineWidth = 3.8;
     midGlow.lineCap = kCALineCapRound;
-    midGlow.lineDashPattern = dashPattern;
-    midGlow.shadowColor = [UIColor cyanColor].CGColor;
-    midGlow.shadowOffset = CGSizeZero;
-    midGlow.shadowRadius = 10.0;
+    midGlow.lineDashPattern = @[@(dashLen), @(gapLen)];
+    midGlow.opacity = 0.90;
+    midGlow.shadowRadius = 8.0;
     midGlow.shadowOpacity = 1.0;
-    midGlow.actions = noAnim;
-    [card.layer addSublayer:midGlow];
+    midGlow.shadowOffset = CGSizeZero;
+    midGlow.actions = noActions;
 
-    // Inner bright hot-white neon filament core
-    CAShapeLayer *coreLayer = [CAShapeLayer layer];
-    coreLayer.frame = card.bounds;
-    coreLayer.path = roundedPath.CGPath;
-    coreLayer.fillColor = [UIColor clearColor].CGColor;
-    coreLayer.strokeColor = [UIColor whiteColor].CGColor;
-    coreLayer.lineWidth = 1.6;
-    coreLayer.lineCap = kCALineCapRound;
-    coreLayer.lineDashPattern = dashPattern;
-    coreLayer.actions = noAnim;
-    [card.layer addSublayer:coreLayer];
+    CAShapeLayer *coreTube = [CAShapeLayer layer];
+    coreTube.frame = container.bounds;
+    coreTube.path = borderPath.CGPath;
+    coreTube.fillColor = [UIColor clearColor].CGColor;
+    coreTube.lineWidth = 1.6;
+    coreTube.lineCap = kCALineCapRound;
+    coreTube.lineDashPattern = @[@(dashLen), @(gapLen)];
+    coreTube.strokeColor = [UIColor colorWithWhite:1.0 alpha:0.95].CGColor;
+    coreTube.shadowColor = [UIColor whiteColor].CGColor;
+    coreTube.shadowRadius = 4.0;
+    coreTube.shadowOpacity = 1.0;
+    coreTube.shadowOffset = CGSizeZero;
+    coreTube.actions = noActions;
+
+    [container.layer addSublayer:outerGlow];
+    [container.layer addSublayer:midGlow];
+    [container.layer addSublayer:coreTube];
 
     objc_setAssociatedObject(self, kNeonOuterLayerKey, outerGlow, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, kNeonMidLayerKey, midGlow, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(self, kNeonCoreLayerKey, coreLayer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, kNeonCoreLayerKey, coreTube, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, kNeonPerimeterKey, @(perimeter), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(self, kNeonHueKey, @(0.5), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, kNeonHueKey, @(0.52), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(self, kNeonPhaseKey, @(0.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
-    [self rr_startNeonAnimation];
-}
-
-%new
-- (void)rr_startNeonAnimation {
-    CADisplayLink *existing = objc_getAssociatedObject(self, kNeonDisplayLinkKey);
-    if (!existing) {
-        CADisplayLink *neonLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(rr_stepNeonAt60FPS:)];
-        [neonLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
-        objc_setAssociatedObject(self, kNeonDisplayLinkKey, neonLink, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
+    CADisplayLink *neonLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(rr_stepNeonAt60FPS:)];
+    [neonLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+    objc_setAssociatedObject(self, kNeonDisplayLinkKey, neonLink, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 %new
@@ -490,8 +522,8 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 
     CAShapeLayer *outerGlow = objc_getAssociatedObject(self, kNeonOuterLayerKey);
     CAShapeLayer *midGlow = objc_getAssociatedObject(self, kNeonMidLayerKey);
-    CAShapeLayer *coreLayer = objc_getAssociatedObject(self, kNeonCoreLayerKey);
-    if (!outerGlow || !midGlow || !coreLayer) return;
+    CAShapeLayer *coreTube = objc_getAssociatedObject(self, kNeonCoreLayerKey);
+    if (!outerGlow || !midGlow || !coreTube) return;
 
     CGFloat perimeter = [objc_getAssociatedObject(self, kNeonPerimeterKey) doubleValue];
     if (perimeter <= 0.0) return;
@@ -500,45 +532,48 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
     CGFloat phase = [objc_getAssociatedObject(self, kNeonPhaseKey) doubleValue];
     CGFloat vel = [self rr_velocity];
 
-    // Continuous forward RGB hue cycle (0.0 -> 1.0)
     CGFloat hueSpeed = 0.004 + (fabs(vel) * 0.0015);
     hue += hueSpeed;
     if (hue >= 1.0) hue -= 1.0;
 
-    // Continuous forward dash phase around rounded-rect perimeter
     CGFloat dashSpeed = 2.2 + (fabs(vel) * 0.8);
     phase -= dashSpeed;
     if (phase < 0.0) phase += perimeter;
 
-    objc_setAssociatedObject(self, kNeonHueKey, @(hue), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(self, kNeonPhaseKey, @(phase), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIColor *vividNeon = [UIColor colorWithHue:hue saturation:1.0 brightness:1.0 alpha:1.0];
+    UIColor *brightCoreTint = [UIColor colorWithHue:hue saturation:0.35 brightness:1.0 alpha:1.0];
 
-    UIColor *rgbColor = [UIColor colorWithHue:hue saturation:1.0 brightness:1.0 alpha:1.0];
-    CGColorRef cgColor = rgbColor.CGColor;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
 
-    outerGlow.strokeColor = cgColor;
+    outerGlow.strokeColor = vividNeon.CGColor;
+    outerGlow.shadowColor = vividNeon.CGColor;
     outerGlow.lineDashPhase = phase;
 
-    midGlow.strokeColor = cgColor;
-    midGlow.shadowColor = cgColor;
+    midGlow.strokeColor = vividNeon.CGColor;
+    midGlow.shadowColor = vividNeon.CGColor;
     midGlow.lineDashPhase = phase;
 
-    coreLayer.lineDashPhase = phase;
+    coreTube.strokeColor = brightCoreTint.CGColor;
+    coreTube.shadowColor = vividNeon.CGColor;
+    coreTube.lineDashPhase = phase;
+
+    [CATransaction commit];
+
+    objc_setAssociatedObject(self, kNeonHueKey, @(hue), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, kNeonPhaseKey, @(phase), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 %new
-- (void)rr_modeChanged:(UISegmentedControl *)seg {
-    UIView *card = objc_getAssociatedObject(self, kCenterCardKey);
+- (void)rr_modeChanged:(UISegmentedControl *)sender {
     UIView *clockContainer = objc_getAssociatedObject(self, kClockContainerKey);
     UIView *watchContainer = objc_getAssociatedObject(self, kWatchContainerKey);
-    if (!card || !clockContainer || !watchContainer) return;
+    if (!clockContainer || !watchContainer) return;
 
-    BOOL showWatch = (seg.selectedSegmentIndex == 1);
-    UIViewAnimationOptions flipDir = showWatch ? UIViewAnimationOptionTransitionFlipFromRight : UIViewAnimationOptionTransitionFlipFromLeft;
-
-    [UIView transitionWithView:card
-                      duration:0.32
-                       options:flipDir
+    BOOL showWatch = (sender.selectedSegmentIndex == 1);
+    [UIView transitionWithView:sender.superview
+                      duration:0.28
+                       options:UIViewAnimationOptionTransitionFlipFromLeft
                     animations:^{
                         clockContainer.hidden = showWatch;
                         watchContainer.hidden = !showWatch;
@@ -547,14 +582,15 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 }
 
 %new
-- (void)rr_toggleWatch:(UIButton *)sender {
+- (void)rr_watchStartTapped:(UIButton *)sender {
     BOOL running = [objc_getAssociatedObject(self, kWatchRunningKey) boolValue];
     if (!running) {
+        NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+        objc_setAssociatedObject(self, kWatchStartTimeKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, kWatchRunningKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(self, kWatchStartTimeKey, @([NSDate timeIntervalSinceReferenceDate]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
         [sender setTitle:@"Pause" forState:UIControlStateNormal];
-        sender.backgroundColor = [UIColor colorWithRed:0.90 green:0.55 blue:0.12 alpha:0.95];
+        sender.backgroundColor = [UIColor colorWithRed:0.90 green:0.55 blue:0.12 alpha:0.92];
 
         NSTimer *watchTimer = [NSTimer scheduledTimerWithTimeInterval:0.03
                                                                target:self
@@ -564,12 +600,13 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
         [[NSRunLoop mainRunLoop] addTimer:watchTimer forMode:NSRunLoopCommonModes];
         objc_setAssociatedObject(self, kWatchTimerKey, watchTimer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     } else {
+        NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
         NSTimeInterval start = [objc_getAssociatedObject(self, kWatchStartTimeKey) doubleValue];
-        NSTimeInterval prevElapsed = [objc_getAssociatedObject(self, kWatchElapsedKey) doubleValue];
-        NSTimeInterval total = prevElapsed + ([NSDate timeIntervalSinceReferenceDate] - start);
+        NSTimeInterval acc = [objc_getAssociatedObject(self, kWatchAccumulatedKey) doubleValue];
+        acc += (now - start);
 
+        objc_setAssociatedObject(self, kWatchAccumulatedKey, @(acc), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(self, kWatchRunningKey, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(self, kWatchElapsedKey, @(total), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
         NSTimer *watchTimer = objc_getAssociatedObject(self, kWatchTimerKey);
         if (watchTimer) {
@@ -578,26 +615,26 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
         }
 
         [sender setTitle:@"Start" forState:UIControlStateNormal];
-        sender.backgroundColor = [UIColor colorWithRed:0.18 green:0.72 blue:0.35 alpha:0.92];
+        sender.backgroundColor = [UIColor colorWithRed:0.18 green:0.75 blue:0.35 alpha:0.92];
         [self rr_updateWatchText];
     }
 }
 
 %new
-- (void)rr_resetWatch:(UIButton *)sender {
+- (void)rr_watchResetTapped:(UIButton *)sender {
+    objc_setAssociatedObject(self, kWatchRunningKey, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, kWatchAccumulatedKey, @(0.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
     NSTimer *watchTimer = objc_getAssociatedObject(self, kWatchTimerKey);
     if (watchTimer) {
         [watchTimer invalidate];
         objc_setAssociatedObject(self, kWatchTimerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
-    objc_setAssociatedObject(self, kWatchRunningKey, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(self, kWatchElapsedKey, @(0.0), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-
-    UIButton *startBtn = objc_getAssociatedObject(self, kStartStopButtonKey);
+    UIButton *startBtn = objc_getAssociatedObject(self, kWatchStartBtnKey);
     if (startBtn) {
         [startBtn setTitle:@"Start" forState:UIControlStateNormal];
-        startBtn.backgroundColor = [UIColor colorWithRed:0.18 green:0.72 blue:0.35 alpha:0.92];
+        startBtn.backgroundColor = [UIColor colorWithRed:0.18 green:0.75 blue:0.35 alpha:0.92];
     }
 
     UILabel *watchLabel = objc_getAssociatedObject(self, kWatchLabelKey);
@@ -611,18 +648,17 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
     UILabel *watchLabel = objc_getAssociatedObject(self, kWatchLabelKey);
     if (!watchLabel) return;
 
-    NSTimeInterval total = [objc_getAssociatedObject(self, kWatchElapsedKey) doubleValue];
+    NSTimeInterval total = [objc_getAssociatedObject(self, kWatchAccumulatedKey) doubleValue];
     BOOL running = [objc_getAssociatedObject(self, kWatchRunningKey) boolValue];
     if (running) {
         NSTimeInterval start = [objc_getAssociatedObject(self, kWatchStartTimeKey) doubleValue];
         total += ([NSDate timeIntervalSinceReferenceDate] - start);
     }
 
-    int minutes = ((int)total) / 60;
-    int seconds = ((int)total) % 60;
-    int centiseconds = (int)((total - floor(total)) * 100.0);
-
-    watchLabel.text = [NSString stringWithFormat:@"%02d:%02d.%02d", minutes, seconds, centiseconds];
+    NSInteger mins = (NSInteger)(total / 60.0);
+    NSInteger secs = (NSInteger)fmod(total, 60.0);
+    NSInteger hundredths = (NSInteger)fmod(total * 100.0, 100.0);
+    watchLabel.text = [NSString stringWithFormat:@"%02ld:%02ld.%02ld", (long)mins, (long)secs, (long)hundredths];
 }
 
 %new
@@ -664,13 +700,10 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
         [existingLink invalidate];
         objc_setAssociatedObject(self, kDisplayLinkKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    objc_setAssociatedObject(self, kLastTimestampKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 %new
 - (void)rr_scheduleAutoSpinAfterDelay {
-    if (![self rr_isCurrentVisiblePage]) return;
-
     NSTimer *existing = objc_getAssociatedObject(self, kAutoSpinTimerKey);
     if (existing) {
         [existing invalidate];
@@ -688,10 +721,9 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 %new
 - (void)rr_startAutoSpin {
     if (![self rr_isCurrentVisiblePage]) return;
-
     objc_setAssociatedObject(self, kAutoSpinTimerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [self rr_setAutoSpinning:YES];
-    [self rr_setVelocity:1.50];
+    [self rr_setVelocity:0.45];
     [self rr_ensureDisplayLinkRunning];
 }
 
@@ -699,7 +731,7 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 - (void)rr_ensureDisplayLinkRunning {
     CADisplayLink *existingLink = objc_getAssociatedObject(self, kDisplayLinkKey);
     if (!existingLink) {
-        objc_setAssociatedObject(self, kLastTimestampKey, @([NSDate timeIntervalSinceReferenceDate]), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kLastFrameTimeKey, @(CACurrentMediaTime()), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         CADisplayLink *link = [CADisplayLink displayLinkWithTarget:self selector:@selector(rr_stepAnimation:)];
         [link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
         objc_setAssociatedObject(self, kDisplayLinkKey, link, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -710,10 +742,10 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 - (void)rr_layoutRadialIcons {
     if ([self rr_isDock]) return;
 
-    NSArray *iconViews = objc_getAssociatedObject(self, kCachedIconViewsKey);
+    NSArray *iconViews = objc_getAssociatedObject(self, kCachedIconsKey);
     if (!iconViews || iconViews.count == 0) {
-        [self rr_rebuildIconCache];
-        iconViews = objc_getAssociatedObject(self, kCachedIconViewsKey);
+        [self rr_refreshIconCache];
+        iconViews = objc_getAssociatedObject(self, kCachedIconsKey);
     }
 
     NSUInteger count = iconViews.count;
@@ -723,21 +755,19 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
     CGFloat height = self.bounds.size.height;
     if (width <= 0 || height <= 0) return;
 
-    CGFloat centerX = width * 0.5;
-    CGFloat centerY = height * 0.5;
+    CGPoint center = CGPointMake(width * 0.5, height * 0.5);
     CGFloat radius = MIN(width, height) * 0.42;
     CGFloat baseAngle = [self rr_angle];
     CGFloat step = (2.0 * M_PI) / (CGFloat)count;
 
     CGFloat circumference = 2.0 * M_PI * radius;
-    CGFloat iconWidth = ((UIView *)iconViews[0]).bounds.size.width;
+    CGFloat iconWidth = ((UIView *)iconViews.firstObject).bounds.size.width;
     CGFloat scale = 1.0;
     if (iconWidth > 0 && (iconWidth * count) > (circumference * 0.85)) {
         scale = (circumference * 0.85) / (iconWidth * count);
         scale = MAX(0.55, MIN(1.0, scale));
     }
 
-    // Batch CALayer updates without implicit CoreAnimation transitions for silky 60fps rotation
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
 
@@ -745,8 +775,8 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
         UIView *iconView = iconViews[i];
         CGFloat theta = baseAngle + (i * step) - M_PI_2;
 
-        CGFloat x = centerX + radius * cos(theta);
-        CGFloat y = centerY + radius * sin(theta);
+        CGFloat x = center.x + radius * cos(theta);
+        CGFloat y = center.y + radius * sin(theta);
 
         CGFloat rotation = theta + M_PI_2;
         CGAffineTransform transform = CGAffineTransformMakeRotation(rotation);
@@ -754,7 +784,6 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
             transform = CGAffineTransformScale(transform, scale, scale);
         }
 
-        // Update CALayer position & affineTransform directly instead of UIView layout passes
         CALayer *iconLayer = iconView.layer;
         iconLayer.position = CGPointMake(x, y);
         iconLayer.affineTransform = transform;
@@ -765,8 +794,6 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
 
 %new
 - (void)rr_handlePan:(UIPanGestureRecognizer *)gesture {
-    if (![self rr_isCurrentVisiblePage]) return;
-
     CGPoint center = CGPointMake(self.bounds.size.width * 0.5, self.bounds.size.height * 0.5);
     CGPoint location = [gesture locationInView:self];
     CGPoint velocity = [gesture velocityInView:self];
@@ -775,10 +802,7 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
     CGFloat dy = location.y - center.y;
     CGFloat distSq = dx * dx + dy * dy;
 
-    UIScrollView *scrollView = [self rr_parentScrollView];
-
     if (gesture.state == UIGestureRecognizerStateBegan) {
-        if (scrollView) scrollView.scrollEnabled = NO;
         [self rr_stopAllSpinning];
     } else if (gesture.state == UIGestureRecognizerStateChanged) {
         CGPoint translation = [gesture translationInView:self];
@@ -790,8 +814,6 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
             [self rr_layoutRadialIcons];
         }
     } else if (gesture.state == UIGestureRecognizerStateEnded || gesture.state == UIGestureRecognizerStateCancelled || gesture.state == UIGestureRecognizerStateFailed) {
-        if (scrollView) scrollView.scrollEnabled = YES;
-
         if (distSq > 64.0) {
             CGFloat angularVel = (dx * velocity.y - dy * velocity.x) / distSq;
             angularVel = MAX(-15.0, MIN(15.0, angularVel));
@@ -811,11 +833,11 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
         return;
     }
 
-    NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
-    NSNumber *lastNum = objc_getAssociatedObject(self, kLastTimestampKey);
-    NSTimeInterval dt = lastNum ? (now - [lastNum doubleValue]) : (1.0 / 60.0);
+    CFTimeInterval now = CACurrentMediaTime();
+    CFTimeInterval last = [objc_getAssociatedObject(self, kLastFrameTimeKey) doubleValue];
+    CFTimeInterval dt = (last > 0.0) ? (now - last) : (1.0 / 60.0);
     if (dt <= 0.0 || dt > 0.1) dt = 1.0 / 60.0;
-    objc_setAssociatedObject(self, kLastTimestampKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, kLastFrameTimeKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     if ([self rr_isAutoSpinning]) {
         CGFloat vel = [self rr_velocity];
@@ -828,14 +850,13 @@ static const void *kAutoSpinningKey = &kAutoSpinningKey;
     if (fabs(vel) < 0.05) {
         [link invalidate];
         objc_setAssociatedObject(self, kDisplayLinkKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(self, kLastTimestampKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [self rr_setVelocity:0.0];
         [self rr_scheduleAutoSpinAfterDelay];
         return;
     }
 
     [self rr_setAngle:[self rr_angle] + vel * dt];
-    [self rr_setVelocity:vel * 0.94];
+    [self rr_setVelocity:vel * pow(0.94, dt * 60.0)];
     [self rr_layoutRadialIcons];
 }
 
