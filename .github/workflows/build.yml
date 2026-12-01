@@ -30,19 +30,16 @@ jobs:
           sudo ldconfig
           rm -f /tmp/tinfo.map
 
-
       - name: Setup Theos
         run: |
           git clone --recursive https://github.com $THEOS
 
       - name: Download iOS SDKs & Linux Toolchain
         run: |
-          # Download Linux iOS Toolchain
-          curl -LO https://github.com
-          tar -xf linux-ios-arm64e-clang-toolchain.tar.lzma -C $THEOS/toolchain/
-          rm -f linux-ios-arm64e-clang-toolchain.tar.lzma
+          curl -fL https://github.com -o /tmp/toolchain.tar.lzma
+          tar -xf /tmp/toolchain.tar.lzma -C $THEOS/toolchain/
+          rm -f /tmp/toolchain.tar.lzma
 
-          # Download Legacy iOS SDKs (supports armv7 + arm64)
           git clone --depth=1 https://github.com /tmp/sdks
           mv /tmp/sdks/*.sdk $THEOS/sdks/
           rm -rf /tmp/sdks
