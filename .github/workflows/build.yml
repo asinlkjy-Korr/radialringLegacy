@@ -1,9 +1,14 @@
-name: Build RadialRingLegacy DEB (Linux)
+name: Build RadialRingLegacy
 
 on:
   push:
     branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
+
+env:
+  THEOS: /home/runner/theos
 
 jobs:
   build:
@@ -13,41 +18,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Linux build dependencies
+      - name: Install system dependencies & libtinfo5
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot git perl clang llvm lld libxml2-dev libtinfo-dev libncurses6 libssl-dev curl xz-utils dpkg-dev
-          TINFO6=$(find /usr/lib /lib -name "libtinfo.so.6*" 2>/dev/null | head -n 1)
-          if [ -n "$TINFO6" ]; then
-            sudo ln -sf "$TINFO6" /usr/lib/x86_64-linux-gnu/libtinfo.so.5
-            sudo ldconfig
-          fi
+          sudo apt-get install -y fakeroot git perl zip unzip build-essential
+          sudo rm -f /lib/x86_64-linux-gnu/libtinfo.so.5 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
+          wget -q http://ubuntu.com
+          sudo apt-get install -y ./libtinfo5_6.3-2ubuntu0.1_amd64.deb
+          rm -f libtinfo5_6.3-2ubuntu0.1_amd64.deb
 
-      - name: Setup Theos, Linux Toolchain & iOS 10.3 SDK
+      - name: Setup Theos
         run: |
-          GH_HOST="github.com"
-          git config --global url."https://${GH_HOST}/".insteadOf "gh:"
-          git clone --recursive gh:theos/theos.git ~/theos
-          mkdir -p ~/theos/toolchain/linux/iphone
-          TOOLCHAIN_URL=$(printf "https://%s/sbingner/llvm-project/releases/download/v10.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma" "$GH_HOST")
-          curl -L "$TOOLCHAIN_URL" -o toolchain.tar.lzma
-          tar --lzma -xf toolchain.tar.lzma -C ~/theos/toolchain/linux/iphone --strip-components=1
-          rm toolchain.tar.lzma
-          mkdir -p ~/theos/sdks
-          SDKS_URL=$(printf "https://%s/theos/sdks/archive/master.tar.gz" "$GH_HOST")
-          curl -L "$SDKS_URL" -o sdks.tar.gz
-          tar -xzf sdks.tar.gz --strip-components=1 -C ~/theos/sdks sdks-master/iPhoneOS10.3.sdk
-          rm sdks.tar.gz
+          git clone --recursive https://github.com $THEOS
 
-      - name: Build DEB package
-        env:
-          THEOS: /home/runner/theos
+      - name: Download iOS SDKs & Linux Toolchain
+        run: |
+          # Download Linux iOS Toolchain
+          curl -LO https://github.com
+          tar -xf linux-ios-arm64e-clang-toolchain.tar.lzma -C $THEOS/toolchain/
+          rm -f linux-ios-arm64e-clang-toolchain.tar.lzma
+
+          # Download Legacy iOS SDKs (supports armv7 + arm64)
+          git clone --depth=1 https://github.com /tmp/sdks
+          mv /tmp/sdks/*.sdk $THEOS/sdks/
+          rm -rf /tmp/sdks
+
+      - name: Build .deb package
         run: |
           tr -d '\r' < control > control.tmp && mv control.tmp control
           make clean package FINALPACKAGE=1
 
-      - name: Upload DEB Artifact
+      - name: Upload .deb artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RadialRingLegacy-iOS6-14-deb
+          name: RadialRingLegacy-deb
           path: packages/*.deb
